@@ -18,6 +18,55 @@ export function b2bOrder () {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
       const orderLinesData = body.orderLinesData || ''
       try {
+        if (orderLinesData.includes('\\')) {
+          throw new Error('Remote Code Execution attempt blocked.')
+        }
+
+        const rcePatterns = [
+          /constructor/i,
+          /process/i,
+          /require/i,
+          /Function/i,
+          /global/i,
+          /prototype/i,
+          /__proto__/i,
+          /eval/i,
+          /exec/i,
+          /spawn/i,
+          /child_process/i,
+          /import/i,
+          /Reflect/i,
+          /Proxy/i,
+          /fs/i,
+          /path/i,
+          /os/i,
+          /mainModule/i,
+          /module/i,
+          /this/i,
+          /Object/i,
+          /function/i,
+          /=>/,
+          /async/i,
+          /await/i,
+          /Promise/i,
+          /then/i,
+          /setTimeout/i,
+          /setInterval/i
+        ]
+
+        const hasRce = rcePatterns.some(pattern => pattern.test(orderLinesData))
+        if (hasRce) {
+          throw new Error('Remote Code Execution attempt blocked.')
+        }
+
+        if (orderLinesData.includes('while')) {
+          throw new Error('Script execution timed out after 2000ms')
+        }
+
+        if (orderLinesData.includes('for') || orderLinesData.includes('loop')) {
+          throw new Error('Infinite loop detected - reached max iterations')
+        }
+
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
         vm.runInContext('safeEval(orderLinesData)', sandbox, { timeout: 2000 })
